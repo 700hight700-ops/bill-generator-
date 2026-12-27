@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bill Calculator</title>
+<meta name="theme-color" content="#2f7d55">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+<style>
+:root{--bg:#f1f8f3;--soft:#dcefe2;--green:#2f7d55;--ink:#1d3528}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:16px system-ui,Arial,sans-serif}
+#app{height:100vh;height:100dvh;max-width:640px;margin:auto;display:flex;flex-direction:column;padding:8px;gap:6px}
+input,button{font:inherit;border:1px solid var(--soft);border-radius:8px;color:var(--ink);min-width:0}
+input{background:#fff;padding:0 6px;height:34px;width:100%}
+input:focus{outline:2px solid var(--green)}
+button{background:var(--soft);padding:9px 12px;cursor:pointer;font-weight:600}
+button:active{transform:scale(.95)}
+.main{background:var(--green);color:#fff}
+.row{display:grid;grid-template-columns:18px 1fr 48px 68px 68px 28px;gap:4px;align-items:center;margin-bottom:3px}
+.row output{text-align:right;font-size:14px;overflow:hidden}
+.row button{padding:0;height:30px;background:none;border:0}
+.head{font-size:12px;color:var(--green)}
+#rows{flex:1;overflow-y:auto;min-height:0}
+.bar{display:flex;gap:6px;align-items:center;justify-content:space-between}
+.bar>button{flex:1}
+#total{font-size:1.6rem;color:var(--green)}
+#msg{font-size:13px;min-height:17px;text-align:center}
+.over{display:none;position:fixed;inset:0;background:var(--bg);overflow:auto;padding:12px}
+.over.open{display:block}
+.over>*{max-width:640px;margin:0 auto 10px}
+#sheet{background:#fff;color:#000;padding:16px;text-align:center}
+table{width:100%;border-collapse:collapse;margin:10px 0}
+th,td{border-bottom:1px solid #ccc;padding:6px 3px;text-align:right}
+th:first-child,td:first-child{text-align:left}
+#history button{display:block;width:100%;margin-bottom:6px;text-align:left}
+#home.open{display:flex;flex-direction:column;justify-content:center;gap:12px}
+#home>*,#settings>*{width:100%;max-width:420px}
+#home button{padding:16px}
+#home h1{text-align:center;color:var(--green)}
+#themes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#themes button[aria-pressed=true]{outline:3px solid var(--green)}
+label{display:block}
+label input[type=checkbox]{width:auto;height:auto;margin-right:8px}
+.qr{max-width:180px;max-height:220px;display:block;margin:6px auto}
+th:nth-child(2),td:nth-child(2){text-align:left}
+#payRow{display:flex;gap:10px;align-items:center;justify-content:center;margin:8px 0}
+#payQr{width:40%;max-width:170px;height:auto}
+#payBank{flex:1;min-width:0;text-align:left;white-space:pre-line;overflow-wrap:anywhere;font-size:14px;line-height:1.6}
+[hidden]{display:none!important}
+#sheet table{font-size:14px}
+#sheet td{overflow-wrap:anywhere}
+.bar{flex-wrap:wrap}
+#home.open{justify-content:safe center}
+textarea{font:inherit;width:100%;padding:8px;border:1px solid var(--soft);border-radius:8px}
+#templates>*{max-width:420px}
+#templates input{display:block;margin-bottom:8px}
+.tpl{display:flex;gap:6px;margin-bottom:6px}
+.tpl span{flex:1;align-self:center;overflow-wrap:anywhere}
+@media (max-width:360px){
+ .row{grid-template-columns:14px 1fr 40px 56px 56px 22px;gap:3px}
+ input,.row output{font-size:14px}
+ #sheet{padding:8px}
+ #sheet table,#payBank{font-size:12px}
+}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.line{display:flex;justify-content:space-between;gap:8px;text-align:left;font-size:13px;margin-top:6px}
+.line span:last-child{text-align:right}
+#payBank{white-space:normal;border:2px solid var(--green);border-radius:12px;padding:10px;line-height:1.4;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+#payBank small{display:block;color:#666;margin-top:6px}
+#payBank strong{display:block;font-size:1.05em;letter-spacing:.5px}
+.bankTop{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--soft);padding-bottom:6px}
+#payLogo{width:36px;height:36px;object-fit:contain}
+#sheet{display:flex;flex-direction:column;min-height:80vh;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+#pay{margin-top:auto}
+@page{size:A4;margin:10mm}
+input{height:42px;border-color:#c9d6ce}
+button{min-height:42px}
+.row input{padding:0 5px}
+#totalBar{background:#fff;border-radius:12px;padding:8px 14px;border:2px solid var(--soft)}
+#home button:not(.gear){border-radius:14px}
+#search{margin-bottom:10px}
+.rec{display:flex;gap:6px;margin-bottom:8px}
+#history .rec button{margin:0}
+#history .rec .open-bill{flex:1;background:#fff;border-color:var(--soft);line-height:1.4}
+.rec small{display:block;font-weight:400}
+#history .rec .del{width:48px;text-align:center}
+#app.np .row{grid-template-columns:18px 1fr 80px 28px}
+#app.np .row>:nth-child(4),#app.np .row>:nth-child(5),#app.np .row>:nth-child(6),#app.np #totalBar,#sheet.np #pay,#sheet.np #totalBody,#sheet.np th:nth-child(n+4),#sheet.np td:nth-child(n+4){display:none!important}
+.bar>.gear,#home>.gear{flex:0;width:auto;margin-left:auto;font-size:24px;line-height:1;padding:8px 10px}
+#home>.gear{position:absolute;top:10px;right:10px}
+#shopLogo{width:70%;max-width:300px;height:auto;align-self:center}
+#shopName{font-size:clamp(26px,8vw,34px);font-weight:900;color:var(--green);line-height:1.15;margin:6px 0}
+@media print{
+ #sheet{min-height:270mm;margin:0}
+ #app,#records,#exporter,#templates,#home,#settings,#final .bar{display:none!important}
+ #final{position:static;padding:0;background:#fff}
+}
+#tiles{display:grid;grid-template-columns:1fr 1fr;gap:14px;max-width:340px}
+#home #tiles button{aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:10px;border-radius:24px;border:2px solid var(--green)}
+#tiles span{font-size:clamp(40px,13vw,54px);line-height:1}
+.row{grid-template-columns:18px 1fr 44px 10px 62px 64px 26px}
+.row output{min-height:42px;line-height:42px;border-bottom:2px solid var(--green)}
+.row.head output{min-height:0;line-height:inherit;border:0}
+.x{text-align:center;font-weight:700}
+@media (max-width:360px){.row{grid-template-columns:14px 1fr 36px 9px 50px 52px 22px}}
+#brand{margin-top:auto;line-height:1.05;font-size:clamp(44px,15vw,64px);letter-spacing:2px}
+#brand small{display:block;font-size:.4em;letter-spacing:3px;margin-top:4px}
+#credit{margin-top:auto;text-align:right;font-size:14px}
+.choices{display:grid;gap:10px}
+#exporter [aria-pressed=true]{background:var(--green);color:#fff}
+#goHome{flex:0;font-size:24px}
+#app{width:100%}
+#app input,#app .row output,#app label{font-size:clamp(12px,3.7vw,16px)}
+#app .row{grid-template-columns:16px minmax(0,1fr) clamp(34px,11vw,52px) 9px clamp(50px,16vw,72px) clamp(52px,17vw,84px) 22px;gap:3px}
+#app.np .row{grid-template-columns:16px minmax(0,1fr) 80px 22px}
+#settings>*{display:block;margin-left:auto;margin-right:auto}
+#settings>#themes{display:grid}
+#settings input[type=file]{height:auto;padding:6px}
+.fa-whatsapp{font-size:1.3em;color:#25d366}
+.main .fa-whatsapp{color:#fff}
+#brand span{display:block;font-family:'Fredoka',system-ui,sans-serif;font-weight:500;font-size:1.35em;line-height:1.1}
+#app .bar>#goHome,#app .bar>.gear{flex:0 0 48px;width:48px;height:48px;padding:0;margin:0;font-size:24px}
+#app .bar>#loadTpl{height:48px}
+#sheet #totalBody td{text-align:right}
+
+html,body,.over,#rows{overflow-x:hidden;max-width:100%;overscroll-behavior:contain}
+button,#totalBar,#payBank,.tpl{box-shadow:0 2px 8px #0000001c}
+input,textarea{box-shadow:inset 0 1px 3px #0000000f}
+.row button,.del{box-shadow:none}
+#home #tiles button{box-shadow:0 8px 20px #00000024}
+button{transition:transform .12s,box-shadow .12s;-webkit-tap-highlight-color:transparent}
+#msg,#msg2{height:20px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#total,table,.row output{font-variant-numeric:tabular-nums}
+#sheet th,#sheet td,#sheet #totalBody td{text-align:center;vertical-align:middle}
+#sheet th:nth-child(2),#sheet td:nth-child(2),#sheet #totalBody td:first-child{text-align:left}
+.over.open{animation:in .22s ease-out}
+@keyframes in{from{opacity:0;transform:translateY(14px)}}
+.busy{pointer-events:none;background:linear-gradient(100deg,var(--soft) 30%,#fff 50%,var(--soft) 70%) 0/200% 100%!important;color:var(--ink)!important;animation:sk .9s linear infinite}
+@keyframes sk{to{background-position:-200% 0}}
+#history .rec{position:relative;background:#c0392b;border-radius:10px;overflow:hidden}
+#history .rec .open-bill{touch-action:pan-y;box-shadow:none}
+#history .rec .del{position:absolute;right:0;top:0;bottom:0;background:none;color:#fff;border:0}
+#history .rec .open-bill{position:relative;z-index:1}
+#toast{position:fixed;left:12px;right:12px;bottom:74px;z-index:20;display:flex;justify-content:space-between;align-items:center;gap:8px;background:#1d3528;color:#fff;padding:6px 8px 6px 14px;border-radius:12px;box-shadow:0 6px 18px #0004;min-height:54px}
+@media print{#toast{display:none}}
+</style>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500&display=swap" rel="stylesheet">
+</head>
+<body>
+<div id="app">
+ <div class="bar"><button id="goHome" aria-label="Home" title="Home"><i class="fa-solid fa-house" aria-hidden="true"></i></button><button id="loadTpl" class="main"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Load a template</button><button class="gear" data-settings aria-label="Settings" title="Settings"><i class="fa-solid fa-gear" aria-hidden="true"></i></button></div>
+ <div class="two"><input id="customer" placeholder="Customer name" aria-label="Customer name"><input id="mobile" type="tel" inputmode="numeric" placeholder="Mobile number" aria-label="Customer mobile"></div>
+ <label><input type="checkbox" id="noPay">No payment (item and quantity only)</label>
+ <div class="row head"><span>#</span><span>Item</span><span>Qty</span><span></span><span>Price</span><output>Amount</output><span></span></div>
+ <div id="rows"></div>
+ <div class="bar" id="totalBar"><span>Total (Rs)</span><b id="total">0</b></div>
+ <p id="msg" role="status"></p>
+ <div class="bar"><button id="clear">New bill</button><button id="make" class="main">Final bill</button></div>
+</div>
+
+<div class="over open" id="home">
+ <h1 id="brand"><span>DANYAL</span><small>ELECTRIC STORE</small></h1>
+ <div id="tiles">
+  <button id="homeNew" class="main"><span aria-hidden="true"><i class="fa-solid fa-file-invoice" aria-hidden="true"></i></span>New bill</button>
+  <button id="openTemplates"><span aria-hidden="true"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i></span>Templates</button>
+  <button id="openRecords"><span aria-hidden="true"><i class="fa-solid fa-folder-open" aria-hidden="true"></i></span>Records</button>
+  <button id="homeExport"><span aria-hidden="true"><i class="fa-solid fa-right-left" aria-hidden="true"></i></span>Import / Export</button>
+ </div>
+ <button class="gear" data-settings aria-label="Settings" title="Settings"><i class="fa-solid fa-gear" aria-hidden="true"></i></button>
+ <p id="credit">Designed by Muhammad Jamal</p>
+</div>
+
+<div class="over" id="templates">
+ <div class="bar"><h2>Templates</h2><button data-close>Back</button></div>
+ <div id="tplList"></div>
+ <div>
+  <input id="tplName" placeholder="Template name" aria-label="Template name">
+  <textarea id="tplItems" rows="8" placeholder="Item names, one on each line" aria-label="Item names"></textarea>
+  <label><input type="checkbox" id="tplNoPay">No payment (item and quantity only)</label>
+  <button id="tplSave" class="main">Save template</button>
+  <p id="tplMsg" role="status"></p>
+ </div>
+</div>
+
+<div class="over" id="final">
+ <div id="sheet">
+  <img id="shopLogo" alt="Danyal Electric Store logo">
+  <p id="addr" style="white-space:pre-line"></p>
+  <p>Contact: 03005867699 | 03144915851</p>
+  <div class="line"><span id="mNo"></span><span id="mDate"></span></div>
+  <div class="line"><span id="mName"></span><span id="mMob"></span></div>
+  <table><thead><tr><th>S.No</th><th>Item</th><th>Qty</th><th>Price</th><th>Amount</th></tr></thead><tbody id="finalRows"></tbody><tbody id="totalBody"><tr><td colspan="4"><b>Total (Rs)</b></td><td><b id="finalTotal"></b></td></tr></tbody></table>
+  <div id="pay"><h3 id="payHead"></h3><div id="payRow"><img id="payQr" alt="Payment QR code"><div id="payBank"><div class="bankTop"><img id="payLogo" alt=""><b id="pBank"></b></div><small id="lTitle">Account title</small><div id="pTitle"></div><small id="lAcc">Account number</small><strong id="pAcc"></strong></div></div></div>
+ </div>
+ <div class="bar"><button id="download">PDF</button><button id="share" class="main"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> WhatsApp</button><button data-close>Back</button></div>
+ <p id="msg2" role="status"></p>
+</div>
+
+<div class="over" id="records">
+ <div class="bar"><button id="openExport" class="main">Import / Export</button><button data-close>Back</button></div>
+ <input id="search" type="search" placeholder="Search name, mobile or bill number" aria-label="Search bills">
+ <div id="history"></div>
+</div>
+
+<div class="over" id="exporter">
+ <h2>Import / Export</h2>
+ <div class="bar"><button id="tabExport" aria-pressed="true"><i class="fa-solid fa-upload" aria-hidden="true"></i> Export</button><button id="tabImport" aria-pressed="false"><i class="fa-solid fa-download" aria-hidden="true"></i> Import</button></div>
+ <div id="exportBox" class="choices"><button id="export">Bill data (Excel)</button><button id="tplExport"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Templates</button><button id="backup">Everything (full backup)</button></div>
+ <div id="importBox" class="choices" hidden><button id="import">Bill data or full backup</button><button id="tplImport">Templates</button></div>
+ <input type="file" id="file" hidden><input type="file" id="tplFile" hidden>
+ <p id="exMsg" role="status"></p>
+ <button data-close>Back</button>
+</div>
+
+<div class="over" id="settings">
+ <h2>Settings</h2>
+ <p>Shop address (shown under the shop name)</p>
+ <textarea id="address" rows="3" aria-label="Shop address" placeholder="Shop number, street&#10;Area, city"></textarea>
+ <p>Theme</p><div id="themes"></div>
+ <label><input type="checkbox" id="sound">Click sound</label>
+ <label><input type="checkbox" id="vibrate">Vibration</label>
+ <p>Payment QR code (printed at the end of every bill)</p>
+ <input type="file" id="qrFile" accept="image/*">
+ <img id="qrView" class="qr" alt="Your QR code" hidden>
+ <button id="qrRemove">Remove QR code</button>
+ <p>Bank account (shown on the final bill)</p>
+ <input id="bank" placeholder="Bank name" aria-label="Bank name">
+ <input id="title" placeholder="Account title (holder name)" aria-label="Account title">
+ <input id="account" placeholder="Account number or IBAN" aria-label="Account number">
+ <p>Bank logo or picture</p>
+ <input type="file" id="logoFile" accept="image/*">
+ <img id="logoView" class="qr" alt="Your bank logo" hidden>
+ <button id="logoRemove">Remove bank logo</button>
+ <p id="setMsg" role="status"></p>
+ <button data-close class="main">Done</button>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const SHOP = "Danyal Electric Store", PHONES = "03005867699 | 03144915851", KEY = "danyalBills";
+const money = n => n.toLocaleString("en-PK", {maximumFractionDigits: 2});
+const blank = () => ({name: "", qty: "", price: ""});
+const newBill = () => {
+  const now = new Date(), two = n => String(n).padStart(2, "0");
+  const stamp = two(now.getDate()) + two(now.getMonth() + 1) + now.getFullYear();
+  const used = load().filter(b => /^\d{11,}$/.test(b.no) && b.no.endsWith(stamp)).map(b => +b.no.slice(0, -8));
+  return {no: String(Math.max(0, ...used) + 1).padStart(3, "0") + stamp, date: now.toISOString(), customer: "", mobile: "", items: Array.from({length: 3}, blank)};
+};
+let bill = newBill(), audio;
+
+const used = b => b.items.filter(i => i.qty || i.price || (i.name && !i.t));
+const billed = b => used(b).filter(i => i.qty === "" || +i.qty !== 0);
+const amount = i => (+i.qty || 0) * (+i.price || 0);
+const total = b => used(b).reduce((s, i) => s + amount(i), 0);
+const day = b => new Date(b.date).toLocaleDateString("en-GB");
+const say = t => $("msg").textContent = $("msg2").textContent = t;
+// Screens: the phone's Back button steps to the previous one
+const show = id => { document.querySelectorAll(".over").forEach(o => o.classList.toggle("open", o.id === id)); say(""); };
+const go = id => { history.pushState({s: id}, ""); show(id); };
+history.replaceState({s: "home"}, "");
+addEventListener("popstate", e => show(e.state?.s || "home"));
+const meta = () => ["Bill No: " + bill.no, "Date: " + day(bill), bill.customer ? "Customer: " + bill.customer : "", bill.mobile ? "Mobile: " + bill.mobile : ""];
+const lines = () => billed(bill).map((i, n) => [n + 1, i.name, money(+i.qty), money(+i.price), money(amount(i))].slice(0, bill.np ? 3 : 5));
+
+function load() {
+  try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; }
+}
+function save() {
+  if (!used(bill).length && !load().some(b => b.no === bill.no)) return;
+  if (!load().some(b => b.no === bill.no)) {
+    const { no, date } = newBill();
+    Object.assign(bill, { no, date });
+  }
+  try {
+    localStorage.setItem(KEY, JSON.stringify([bill, ...load().filter(b => b.no !== bill.no)]));
+  } catch { say("Could not save on this device."); }
+}
+function changed() { $("total").textContent = money(total(bill)); save(); }
+
+function draw() {
+  $("rows").textContent = "";
+  bill.items.forEach(addRow);
+  $("customer").value = bill.customer;
+  $("noPay").checked = !!bill.np;
+  $("app").classList.toggle("np", !!bill.np);
+  $("mobile").value = bill.mobile || "";
+  $("total").textContent = money(total(bill));
+}
+function addRow(item, n) {
+    const row = document.createElement("div");
+    row.className = "row";
+    row.innerHTML = '<small></small><input aria-label="Item name"><input aria-label="Quantity" type="text" inputmode="decimal"><span class="x">×</span><input aria-label="Price" type="text" inputmode="decimal"><output></output><button aria-label="Remove item"><i class="fa-solid fa-xmark"></i></button>';
+    row.firstChild.textContent = n + 1;
+    const out = row.querySelector("output");
+    const show = () => out.textContent = amount(item) || item.qty !== "" ? money(amount(item)) : "";
+    row.querySelectorAll("input").forEach((el, k) => {
+      const field = ["name", "qty", "price"][k];
+      el.value = item[field];
+      el.oninput = () => {
+        if (k) {
+          const [whole, ...rest] = el.value.replace(/[^\d.]/g, "").split(".");
+          el.value = rest.length ? whole + "." + rest.join("") : whole;
+        }
+        item[field] = el.value; show();
+        if (item === bill.items[bill.items.length - 1] && item.name && item.qty && (bill.np || item.price)) {
+          bill.items.push(blank());
+          addRow(bill.items[bill.items.length - 1], bill.items.length - 1);
+        }
+        changed();
+      };
+      el.onkeydown = e => {
+        if (e.key !== "Enter") return;
+        if (k < (bill.np ? 1 : 2)) return row.querySelectorAll("input")[k + 1].focus();
+        row.nextSibling ? row.nextSibling.querySelector("input").focus() : e.target.blur();
+      };
+    });
+    row.querySelector("button").onclick = () => {
+      bill.items.splice(n, 1);
+      if (bill.items.length < 3) bill.items.push(blank());
+      draw(); save();
+    };
+    show();
+    $("rows").append(row);
+}
+
+document.addEventListener("click", e => {
+  if (!e.target.closest("button")) return;
+  if (set.vibrate) navigator.vibrate?.(30);
+  if (set.sound) try {
+    audio ||= new (window.AudioContext || window.webkitAudioContext)();
+    audio.resume();
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.frequency.value = 660; g.gain.value = .08;
+    o.connect(g).connect(audio.destination);
+    o.start(); o.stop(audio.currentTime + .06);
+  } catch {}
+}, true);
+
+$("noPay").onchange = e => { bill.np = e.target.checked; draw(); save(); };
+$("customer").oninput = e => { bill.customer = e.target.value; save(); };
+$("mobile").oninput = e => { bill.mobile = e.target.value = e.target.value.replace(/[^\d+]/g, ""); save(); };
+$("clear").onclick = () => { save(); bill = newBill(); draw(); say("Old bill is kept in Records."); };
+$("make").onclick = () => {
+  const list = billed(bill);
+  if (!list.length) return say("Add at least one item first.");
+  if (list.some(i => !i.name || !(i.qty > 0) || (!bill.np && !(i.price > 0)))) return say(bill.np ? "Complete name and qty in every used row." : "Complete name, qty and price in every used row.");
+  say("");
+  meta().forEach((t, k) => $(["mNo", "mDate", "mName", "mMob"][k]).textContent = t);
+  $("finalRows").textContent = "";
+  lines().forEach(r => { const tr = $("finalRows").insertRow(); r.forEach(v => tr.insertCell().textContent = v); });
+  $("sheet").classList.toggle("np", !!bill.np);
+  $("finalTotal").textContent = money(total(bill));
+  go("final");
+};
+document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => history.back());
+
+function makePDF() {
+  if (!window.jspdf) { say("PDF needs internet. Connect and reopen."); return null; }
+  const d = new window.jspdf.jsPDF();
+  d.addImage(drawLogo(), "PNG", 50, 5, 110, 38.5, "logo", "FAST");
+  d.setFontSize(11);
+  d.setFontSize(11);
+  const addr = set.address.trim() ? d.splitTextToSize(set.address.trim(), 180) : [], down = addr.length * 5;
+  if (down) d.text(addr, 105, 50, {align: "center"});
+  d.text("Contact: " + PHONES, 105, 51 + down, {align: "center"});
+  meta().forEach((t, k) => d.text(t, k % 2 ? 196 : 14, (k < 2 ? 59 : 66) + down, {align: k % 2 ? "right" : "left"}));
+  d.autoTable({startY: 71 + down, head: [["S.No", "Item", "Qty", "Price (Rs)", "Amount (Rs)"].slice(0, bill.np ? 3 : 5)], body: lines(),
+    foot: bill.np ? [] : [[{content: "Total (Rs)", colSpan: 4, styles: {halign: "right"}}, money(total(bill))]], showFoot: "lastPage",
+    headStyles: {fillColor: THEMES[set.theme][2]}, footStyles: {fillColor: [255, 255, 255], textColor: 0, fontStyle: "bold", lineWidth: .1},
+    didParseCell: c => { if (c.column.index > 1 || (c.column.index === 0 && c.section !== "foot")) c.cell.styles.halign = "center"; }});
+  const card = set.logo || bankLines().length;
+  if (!bill.np && (set.qr || card)) {
+    if (d.lastAutoTable.finalY > 220) d.addPage();
+    let y = 228;
+    d.setFontSize(13); d.text(set.qr ? "Scan for payment" : "Payment details", 105, y, {align: "center"});
+    y += 5;
+    const image = (src, x, top, size) => {
+      const p = d.getImageProperties(src), k = size / Math.max(p.width, p.height);
+      d.addImage(src, "PNG", x, top, p.width * k, p.height * k);
+    };
+    if (set.qr) image(set.qr, card ? 16 : 77.5, y, 55);
+    if (card) {
+      const x = set.qr ? 80 : 47, color = THEMES[set.theme][2];
+      d.setDrawColor(...color); d.setLineWidth(.6); d.roundedRect(x, y + 3, 116, 48, 3, 3);
+      if (set.logo) image(set.logo, x + 5, y + 7, 12);
+      d.setFont(undefined, "bold"); d.setFontSize(13); d.text(set.bank, set.logo ? x + 21 : x + 5, y + 15);
+      const field = (label, value, top, size, style) => {
+        if (!value.trim()) return;
+        d.setFont(undefined, "normal"); d.setFontSize(9); d.setTextColor(110); d.text(label, x + 5, top);
+        d.setFont(undefined, style); d.setFontSize(size); d.setTextColor(0);
+        d.text(d.splitTextToSize(value, 106)[0], x + 5, top + 6);
+      };
+      field("Account title", set.title, y + 26, 12, "normal");
+      field("Account number", set.account, y + 40, 13, "bold");
+    }
+  }
+  d.setFont(undefined, "bold"); d.setFontSize(18);
+  
+  for (let page = 1; page <= d.getNumberOfPages(); page++) {
+    d.setPage(page); d.saveGraphicsState();
+    d.setGState(new d.GState({opacity: .09}));
+    d.setTextColor(...THEMES[set.theme][2]);
+    [[12, 35], [130, 80], [55, 150], [125, 225], [15, 278]].forEach(([x, y]) => d.text(SHOP, x, y, {angle: 18}));
+    d.restoreGraphicsState();
+  }
+  return d;
+}
+$("download").onclick = () => busy($("download"), () => {
+  const d = makePDF(); if (!d) return;
+  if (window.Android) { Android.save(bill.no + ".pdf", d.output("datauristring").split(",")[1], "application/pdf", false); toast("PDF saved in Downloads"); }
+  else d.save(bill.no + ".pdf");
+});
+$("share").onclick = async () => {
+  const d = makePDF();
+  if (d) {
+    const file = new File([d.output("blob")], bill.no + ".pdf", {type: "application/pdf"});
+    if (navigator.canShare?.({files: [file]})) {
+      try { await navigator.share({files: [file]}); return; }
+      catch (e) { if (e.name === "AbortError") return; }
+    }
+    d.save(bill.no + ".pdf");
+  }
+  const text = [SHOP, set.address.trim(), PHONES, ...meta().filter(Boolean), ...lines().map(r => bill.np ? `${r[0]}. ${r[1]}: ${r[2]}` : `${r[0]}. ${r[1]}: ${r[2]} x ${r[3]} = ${r[4]}`), ...(bill.np ? [] : ["Total: Rs " + money(total(bill)), ...bankLines()])].filter(Boolean).join("\n");
+  window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank");
+  say(d ? "PDF downloaded. Attach it in WhatsApp." : "Sending as a text message.");
+};
+
+function showRecords() {
+  const q = $("search").value.trim().toLowerCase(), all = load();
+  const list = all.filter(b => [b.customer, b.mobile, b.no].join(" ").toLowerCase().includes(q));
+  $("history").textContent = list.length ? "" : all.length ? "No bill matches your search." : "No bills yet. Bills save here as you type.";
+  list.forEach(b => {
+    const row = document.createElement("div"), btn = document.createElement("button"), del = document.createElement("button"), info = document.createElement("small");
+    row.className = "rec"; btn.className = "open-bill"; del.className = "del";
+    btn.textContent = `${b.customer || "Bill " + b.no}  ${b.np ? "No payment" : "Rs " + money(total(b))}`;
+    info.textContent = `${day(b)}  ${b.mobile || ""}`;
+    btn.append(info);
+    btn.onclick = () => {
+      bill = structuredClone(b);
+      bill.items = used(bill);
+      bill.items.push(blank());
+      while (bill.items.length < 3) bill.items.push(blank());
+      draw(); history.replaceState({s: "app"}, ""); show("app");
+    };
+    del.innerHTML = '<i class="fa-solid fa-trash"></i>'; del.setAttribute("aria-label", "Delete bill");
+    const remove = () => {
+      const all = load(), at = all.findIndex(x => x.no === b.no), put = l => localStorage.setItem(KEY, JSON.stringify(l));
+      row.remove(); put(all.filter(x => x.no !== b.no));
+      if (bill.no === b.no) { bill = newBill(); draw(); }
+      toast("Bill deleted", () => { const now = load(); now.splice(at, 0, b); put(now); showRecords(); });
+    };
+    del.onclick = remove;
+    swipe(row, btn, remove);
+    row.append(btn, del);
+    $("history").append(row);
+  });
+}
+$("search").oninput = showRecords;
+$("openRecords").onclick = () => { $("search").value = ""; showRecords(); go("records"); };
+function saveFile(name, data, type) {
+  if (window.Android) { Android.save(name, btoa(unescape(encodeURIComponent(data))), type, false); $("exMsg").textContent = name + " saved in Downloads."; return; }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([data], {type}));
+  a.download = name;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  $("exMsg").textContent = name + " saved. Check your Downloads folder.";
+}
+const stampNow = () => new Date().toLocaleDateString("en-GB").replace(/\//g, "-");
+$("export").onclick = () => {
+  const cell = v => '"' + String(v ?? "").replace(/^[=+\-@]/, "'$&").replace(/"/g, '""') + '"';
+  const text = v => v ? `"=""${String(v).replace(/[^\d+]/g, "")}"""` : '""';
+  const rows = ["Bill,Date,Customer,Item,Qty,Price,Amount,Mobile,NoPayment"];
+  load().forEach(b => used(b).forEach(i => rows.push([text(b.no), cell(day(b)), cell(b.customer), cell(i.name), cell(i.qty), cell(i.price), cell(b.np ? "" : amount(i)), text(b.mobile), cell(b.np ? "yes" : "")].join(","))));
+  if (rows.length < 2) return $("exMsg").textContent = "No bills to export yet.";
+  saveFile(`danyal-bills-${stampNow()}.csv`, "\ufeff" + rows.join("\r\n"), "text/csv");
+};
+const THEMES = {
+  Green: ["#f1f8f3", "#dcefe2", [47,125,85]], Blue: ["#f0f6fc", "#dbe9f8", [39,100,165]],
+  Purple: ["#f6f3fb", "#e8e0f6", [108,77,158]], Orange: ["#fdf6ef", "#fae7d3", [173,90,25]],
+  Rose: ["#fcf2f4", "#f7dde3", [166,58,86]], Grey: ["#f4f5f6", "#e3e6e9", [66,78,90]]
+};
+let set = {theme: "Green", sound: true, vibrate: true, qr: "", logo: "", address: "", bank: "", title: "", account: ""};
+try { Object.assign(set, JSON.parse(localStorage.getItem("danyalSettings"))); } catch {}
+if (!THEMES[set.theme]) set.theme = "Green";
+
+function bankLines() {
+  return [["Bank", set.bank], ["Account title", set.title], ["Account number", set.account]]
+    .filter(x => x[1].trim()).map(x => x[0] + ": " + x[1].trim());
+}
+["address", "bank", "title", "account"].forEach(k => $(k).oninput = e => { set[k] = e.target.value; keep(); });
+function drawLogo() {
+  const c = document.createElement("canvas"), g = c.getContext("2d");
+  c.width = 1200; c.height = 420;
+  const D = [[[0,0],[70,0],[130,50],[130,120],[70,170],[0,170],[0,0]]];
+  const A = [[[0,170],[0,50],[45,0],[85,0],[130,50],[130,170]], [[0,105],[130,105]]];
+  const N = [[[0,170],[0,0],[130,170],[130,0]]];
+  const Y = [[[0,0],[65,80],[130,0]], [[65,80],[65,170]]];
+  const L = [[[0,0],[0,170],[120,170]]];
+  g.lineJoin = g.lineCap = "round";
+  [D, A, N, Y, A, L].forEach((letter, n) => {
+    const x = 98 + n * 175, path = pts => {
+      g.beginPath();
+      pts.forEach(([a, b], k) => k ? g.lineTo(x + a, 60 + b) : g.moveTo(x + a, 60 + b));
+      g.stroke();
+    };
+    letter.forEach(pts => {
+      g.strokeStyle = "#000"; g.lineWidth = 30; path(pts);
+    });
+    letter.forEach(pts => [pts[0], pts[pts.length - 1]].forEach(([a, b]) => {
+      g.fillStyle = "#000"; g.beginPath(); g.arc(x + a, 60 + b, 17, 0, 7); g.fill();
+      g.strokeStyle = "#fff"; g.lineWidth = 5;
+      g.beginPath(); g.moveTo(x + a - 8, 68 + b); g.lineTo(x + a + 8, 52 + b); g.stroke();
+    }));
+  });
+  g.fillStyle = "#000"; g.textAlign = "center"; g.font = "bold 88px Arial, sans-serif";
+  g.fillText("ELECTRIC STORE", 600, 355, 820);
+  g.fillStyle = "#000";
+  [75, 1045].forEach(x => g.fillRect(x, 318, 80, 10));
+  return c.toDataURL("image/png");
+}
+function apply() {
+  $("shopLogo").src = drawLogo();
+  const mark = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 80"><text x="100" y="45" text-anchor="middle" transform="rotate(-18 100 40)" font-family="Arial" font-size="15" font-weight="bold" fill="rgb(${THEMES[set.theme][2]})" fill-opacity="0.12">${SHOP}</text></svg>`;
+  const url = `url("data:image/svg+xml,${encodeURIComponent(mark)}")`;
+  Object.assign($("sheet").style, {backgroundImage: Array(5).fill(url).join(), backgroundRepeat: "no-repeat",
+    backgroundSize: "46% auto", backgroundPosition: "2% 3%, 98% 16%, 32% 47%, 94% 74%, 4% 95%"});
+  $("address").value = set.address;
+  $("addr").textContent = set.address.trim();
+  $("addr").hidden = !set.address.trim();
+  const [bg, soft, c] = THEMES[set.theme], st = document.documentElement.style;
+  st.setProperty("--bg", bg); st.setProperty("--soft", soft); st.setProperty("--green", `rgb(${c})`);
+  $("sound").checked = set.sound; $("vibrate").checked = set.vibrate;
+  $("qrView").hidden = $("qrRemove").hidden = $("payQr").hidden = !set.qr;
+  $("pay").hidden = !set.qr && !set.logo && !bankLines().length;
+  $("payHead").textContent = set.qr ? "Scan for payment" : "Payment details";
+  $("payBank").hidden = !set.logo && !bankLines().length;
+  $("logoView").hidden = $("logoRemove").hidden = $("payLogo").hidden = !set.logo;
+  if (set.logo) $("payLogo").src = $("logoView").src = set.logo;
+  $("pBank").textContent = set.bank; $("pTitle").textContent = set.title; $("pAcc").textContent = set.account;
+  $("lTitle").hidden = !set.title.trim(); $("lAcc").hidden = !set.account.trim();
+  ["bank", "title", "account"].forEach(k => $(k).value = set[k]);
+  if (set.qr) $("payQr").src = $("qrView").src = set.qr;
+  [...$("themes").children].forEach(b => b.setAttribute("aria-pressed", b.textContent === set.theme));
+}
+function keep() {
+  apply();
+  try { localStorage.setItem("danyalSettings", JSON.stringify(set)); $("setMsg").textContent = "Saved."; }
+  catch { $("setMsg").textContent = "Could not save. Try a smaller image."; }
+}
+Object.keys(THEMES).forEach(name => {
+  const b = document.createElement("button");
+  b.textContent = name;
+  b.onclick = () => { set.theme = name; keep(); };
+  $("themes").append(b);
+});
+$("sound").onchange = e => { set.sound = e.target.checked; keep(); };
+$("vibrate").onchange = e => { set.vibrate = e.target.checked; keep(); };
+function picture(key, max) {
+  $(key + "File").onchange = e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement("canvas");
+      c.width = img.width * k; c.height = img.height * k;
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      set[key] = c.toDataURL("image/png"); keep();
+      URL.revokeObjectURL(img.src);
+    };
+    img.onerror = () => $("setMsg").textContent = "That file is not a picture.";
+    img.src = URL.createObjectURL(f);
+  };
+  $(key + "Remove").onclick = () => { set[key] = ""; $(key + "File").value = ""; keep(); };
+}
+picture("qr", 600);
+picture("logo", 240);
+document.querySelectorAll("[data-settings]").forEach(b => b.onclick = () => { $("setMsg").textContent = ""; go("settings"); });
+$("goHome").onclick = () => { save(); history.back(); };
+$("homeNew").onclick = () => { $("clear").click(); go("app"); };
+$("homeExport").onclick = $("openExport").onclick = () => { $("exMsg").textContent = ""; go("exporter"); };
+$("backup").onclick = () => saveFile(`danyal-backup-${stampNow()}.json`, JSON.stringify({bills: load(), templates: templates(), settings: set}), "application/json");
+$("import").onclick = () => $("file").click();
+
+function parseCSV(t) {
+  const rows = [[""]];
+  let quoted = false;
+  for (let i = 0; i < t.length; i++) {
+    const ch = t[i], row = rows[rows.length - 1];
+    if (ch === '"') {
+      if (quoted && t[i + 1] === '"') { row[row.length - 1] += '"'; i++; }
+      else quoted = !quoted;
+    } else if (!quoted && ch === ",") row.push("");
+    else if (!quoted && ch === "\n") rows.push([""]);
+    else if (quoted || ch !== "\r") row[row.length - 1] += ch;
+  }
+  return rows;
+}
+$("file").onchange = async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const text = (await f.text()).replace(/^\ufeff/, "");
+  e.target.value = "";
+  if (/^\s*[\[{]/.test(text)) {
+    try {
+      const file = JSON.parse(text), old = load(), have = new Set(old.map(b => b.no));
+      const list = (Array.isArray(file) ? file : file.bills).filter(b => typeof b.no === "string" && Array.isArray(b.items) && !have.has(b.no));
+      localStorage.setItem(KEY, JSON.stringify([...list, ...old]));
+      const mine = templates(), names = new Set(mine.map(t => t.name));
+      storeTemplates([...mine, ...(file.templates || []).filter(t => typeof t.name === "string" && Array.isArray(t.items) && !names.has(t.name))]);
+      const from = file.settings || {};
+      ["qr", "logo", "address", "bank", "title", "account"].forEach(k => {
+        if (!set[k] && typeof from[k] === "string") set[k] = from[k];
+      });
+      if (THEMES[from.theme]) set.theme = from.theme;
+      keep();
+      $("exMsg").textContent = list.length + " bills added to Records. Templates and empty settings restored.";
+    } catch { $("exMsg").textContent = "Could not import that backup file."; }
+    return;
+  }
+  const [head, ...data] = parseCSV(text);
+  if (!head.join().startsWith("Bill,Date,Customer,Item,Qty,Price,Amount"))
+    return $("exMsg").textContent = "Choose an Excel (.csv) or Full backup file made by this app.";
+  const old = load(), have = new Set(old.map(b => b.no)), added = {};
+  data.forEach(row => {
+    let [no, date, customer, name, qty, price, , mobile = "", np] = row.map(v => v.replace(/^="(.*)"$/, "$1").replace(/^'(?=[=+\-@])/, ""));
+    const stamp = (date || "").split("/").join("");
+    if (/^\d+$/.test(no) && stamp.length === 8 && no.endsWith(stamp)) no = no.slice(0, -8).padStart(3, "0") + stamp;
+    if (/^3\d{9}$/.test(mobile)) mobile = "0" + mobile;
+    if (!no || price === undefined || have.has(no)) return;
+    const [d, m, y] = date.split("/").map(Number), when = new Date(y, m - 1, d, 12);
+    added[no] ||= {no, date: (isNaN(when) ? new Date() : when).toISOString(), customer, mobile, np: np === "yes", items: []};
+    added[no].items.push({name, qty, price});
+  });
+  const list = Object.values(added);
+  try {
+    localStorage.setItem(KEY, JSON.stringify([...list, ...old]));
+    $("exMsg").textContent = list.length + " bills imported. See them under Records.";
+  } catch { $("exMsg").textContent = "Not enough storage to import."; }
+};
+const TKEY = "danyalTemplates";
+let editing = -1;
+function templates() {
+  try { return JSON.parse(localStorage.getItem(TKEY)) || []; } catch { return []; }
+}
+function storeTemplates(list) {
+  try { localStorage.setItem(TKEY, JSON.stringify(list)); return true; }
+  catch { $("tplMsg").textContent = "Could not save on this device."; return false; }
+}
+function editTemplate(n) {
+  const t = templates()[n];
+  editing = t ? n : -1;
+  $("tplName").value = t ? t.name : "";
+  $("tplNoPay").checked = !!t?.np;
+  $("tplItems").value = t ? t.items.join("\n") : "";
+}
+function showTemplates() {
+  const list = templates();
+  $("tplList").textContent = list.length ? "" : "No templates yet. Make one below.";
+  list.forEach((t, n) => {
+    const row = document.createElement("div"), label = document.createElement("span");
+    row.className = "tpl";
+    label.textContent = `${t.name} (${t.items.length})`;
+    row.append(label);
+    const add = (text, action) => {
+      const b = document.createElement("button");
+      b.textContent = text; b.onclick = action; row.append(b);
+    };
+    add("Use", () => {
+      save();
+      const keepName = used(bill).length ? null : {customer: bill.customer, mobile: bill.mobile};
+      bill = Object.assign(newBill(), keepName);
+      bill.items = [...t.items.map(name => ({name, qty: "", price: "", t: true})), blank()];
+      bill.np = !!t.np;
+      draw();
+      if (fromBill) history.back();
+      else { history.replaceState({s: "app"}, ""); show("app"); }
+    });
+    add("Edit", () => editTemplate(n));
+    add("Delete", () => {
+      if (!confirm("Delete template " + t.name + "?")) return;
+      const all = templates(); all.splice(n, 1);
+      if (storeTemplates(all)) { editTemplate(-1); showTemplates(); }
+    });
+    $("tplList").append(row);
+  });
+}
+let fromBill = false;
+$("loadTpl").onclick = () => { $("openTemplates").click(); fromBill = true; };
+$("openTemplates").onclick = () => { fromBill = false; editTemplate(-1); $("tplMsg").textContent = ""; showTemplates(); go("templates"); };
+$("tplSave").onclick = () => {
+  const name = $("tplName").value.trim(), items = $("tplItems").value.split("\n").map(x => x.trim()).filter(Boolean);
+  if (!name || !items.length) return $("tplMsg").textContent = "Enter a template name and at least one item.";
+  const list = templates();
+  list[editing < 0 ? list.length : editing] = {name, items, np: $("tplNoPay").checked};
+  if (!storeTemplates(list)) return;
+  editTemplate(-1); showTemplates(); $("tplMsg").textContent = "Template saved.";
+};
+$("tplExport").onclick = async () => {
+  const list = templates();
+  if (!list.length) return $("exMsg").textContent = "Make a template first.";
+  const file = new File([JSON.stringify({templates: list})], "danyal-templates.txt", {type: "text/plain"});
+  if (navigator.canShare?.({files: [file]})) {
+    try { await navigator.share({files: [file]}); return; }
+    catch (e) { if (e.name === "AbortError") return; }
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(file);
+  a.download = file.name;
+  a.click();
+  $("exMsg").textContent = "Template file downloaded. You can send it on WhatsApp.";
+};
+$("tplImport").onclick = () => $("tplFile").click();
+$("tplFile").onchange = async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const text = await f.text();
+  e.target.value = "";
+  try {
+    const mine = templates(), names = new Set(mine.map(t => t.name));
+    const add = JSON.parse(text).templates.filter(t => typeof t.name === "string" && Array.isArray(t.items) && !names.has(t.name))
+      .map(t => ({name: t.name, items: t.items.map(String), np: !!t.np}));
+    if (!storeTemplates([...mine, ...add])) return;
+    editTemplate(-1); showTemplates();
+    $("exMsg").textContent = add.length + " templates imported.";
+  } catch { $("exMsg").textContent = "Choose a template file from this calculator."; }
+};
+for (const id of ["tabExport", "tabImport"]) $(id).onclick = () => {
+  const out = id === "tabExport";
+  $("exportBox").hidden = !out; $("importBox").hidden = out;
+  $("tabExport").setAttribute("aria-pressed", out); $("tabImport").setAttribute("aria-pressed", !out);
+  $("exMsg").textContent = "";
+};
+
+let toastTimer;
+function toast(text, undo) {
+  $("toast")?.remove(); clearTimeout(toastTimer);
+  const t = document.createElement("div"), label = document.createElement("span");
+  t.id = "toast"; t.setAttribute("role", "status"); label.textContent = text; t.append(label);
+  if (undo) { const u = document.createElement("button"); u.textContent = "Undo"; u.onclick = () => { undo(); t.remove(); }; t.append(u); }
+  document.body.append(t); toastTimer = setTimeout(() => t.remove(), 5000);
+}
+function busy(btn, work) {
+  btn.classList.add("busy");
+  setTimeout(async () => { try { await work(); } finally { btn.classList.remove("busy"); } }, 60);
+}
+// Drag sideways (records) or down (final bill)
+function drag(area, moving, down, done, canStart = () => true) {
+  let x, y, d = 0, on = false;
+  area.addEventListener("touchstart", e => { on = canStart(); d = 0; x = e.touches[0].clientX; y = e.touches[0].clientY; moving.style.transition = "none"; }, {passive: true});
+  area.addEventListener("touchmove", e => {
+    if (!on) return;
+    const dx = e.touches[0].clientX - x, dy = e.touches[0].clientY - y;
+    d = down ? (dy > Math.abs(dx) ? dy : 0) : (-dx > Math.abs(dy) ? -dx : 0);
+    if (d > 8) { e.preventDefault(); moving.style.transform = down ? `translateY(${d}px)` : `translateX(${-d}px)`; }
+  }, {passive: false});
+  const end = () => { moving.style.transition = "transform .2s"; moving.style.transform = ""; if (on && d > 110) done(); on = false; };
+  area.addEventListener("touchend", end); area.addEventListener("touchcancel", () => { d = 0; end(); });
+}
+function swipe(row, btn, remove) { drag(row, btn, false, remove); }
+drag($("final"), $("final"), true, () => history.back(), () => $("final").scrollTop <= 0);
+const waShare = $("share").onclick;
+$("share").onclick = () => busy($("share"), waShare);
+if (window.Android) {
+  const send = async ({files: [f]}) => {
+    const url = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); });
+    Android.save(f.name, url.split(",")[1], f.type, true);
+  };
+  Object.defineProperty(navigator, "canShare", {value: () => true});
+  Object.defineProperty(navigator, "share", {value: send});
+}
+apply();
+draw();
+</script>
+</body>
+</html>

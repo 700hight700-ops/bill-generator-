@@ -1,0 +1,9 @@
+plugins { id 'com.android.application' version '8.5.2' }
+android {
+  namespace 'com.danyal.bill'
+  compileSdk 34
+  defaultConfig { applicationId 'com.danyal.bill'; minSdk 29; targetSdk 34
+    versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int); versionName '1.0' }
+  signingConfigs { mine { storeFile file('../app.jks'); storePassword 'danyal123'; keyAlias 'app'; keyPassword 'danyal123' } }
+  buildTypes { release { signingConfig signingConfigs.mine } }
+}

@@ -1,0 +1,9 @@
+1. Unzip on your phone or computer.
+2. github.com > New repository > name it danyal-bill > choose PRIVATE > Create.
+3. "uploading an existing file": upload index.html, MainActivity.java, AndroidManifest.xml, build.gradle, settings.gradle, icon.png, app.jks > Commit changes.
+4. Add file > Create new file. For the name type exactly: .github/workflows/build-apk.yml
+   Open build-apk.yml from the zip, copy everything, paste it, Commit changes.
+5. Open the Actions tab. Wait for the green tick (a few minutes).
+6. Tap the finished run > Artifacts > Danyal-Bill-APK. Unzip it and tap app-release.apk to install.
+Old bills: in the old app use Import / Export > Everything (full backup), then Import in the new app.
+Updates: replace index.html in the repository; install the new APK over the old one. Keep app.jks.
