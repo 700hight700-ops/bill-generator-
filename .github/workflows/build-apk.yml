@@ -25,4 +25,13 @@ jobs:
           curl -fsSL $F/css/all.min.css -o $W/css/all.min.css
           for f in fa-solid-900 fa-brands-400; do curl -fsSL $F/webfonts/$f.woff2 -o $W/webfonts/$f.woff2; done
           curl -fsSL https://cdn.jsdelivr.net/npm/@fontsource/fredoka@5.0.8/files/fredoka-latin-500-normal.woff2 -o $W/fredoka.woff2
-          sed
+          H=$W/index.html
+          sed -i 's#https://cdnjs.*/jspdf.umd.min.js#jspdf.js#' $H
+          sed -i 's#https://cdnjs.*/jspdf.plugin.autotable.min.js#table.js#' $H
+          sed -i 's#https://cdnjs.*/all.min.css#css/all.min.css#' $H
+          sed -i '/fonts.googleapis.com/d' $H
+          FONT='font-family:Fredoka;font-weight:500'
+          echo "@font-face{$FONT;src:url(../fredoka.woff2)}" >> $W/css/all.min.css
+      - run: gradle :app:assembleRelease
+      - uses: actions/upload-artifact@v4
+        with: { name: Danyal-Bill-APK, path: app/build/outputs/apk/release/app-release.apk }
