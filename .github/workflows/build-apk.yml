@@ -1,0 +1,28 @@
+name: Build APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.7" }
+      - name: Arrange files
+        run: |
+          M=app/src/main; W=$M/assets
+          mkdir -p $M/java/com/danyal/bill $M/res/mipmap-xxxhdpi $W/css $W/webfonts
+          cp MainActivity.java $M/java/com/danyal/bill/
+          cp AndroidManifest.xml $M/
+          cp icon.png $M/res/mipmap-xxxhdpi/ic_launcher.png
+          cp index.html $W/
+          mv build.gradle app/
+          C=https://cdnjs.cloudflare.com/ajax/libs
+          F=$C/font-awesome/6.5.2
+          curl -fsSL $C/jspdf/2.5.1/jspdf.umd.min.js -o $W/jspdf.js
+          curl -fsSL $C/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js -o $W/table.js
+          curl -fsSL $F/css/all.min.css -o $W/css/all.min.css
+          for f in fa-solid-900 fa-brands-400; do curl -fsSL $F/webfonts/$f.woff2 -o $W/webfonts/$f.woff2; done
+          curl -fsSL https://cdn.jsdelivr.net/npm/@fontsource/fredoka@5.0.8/files/fredoka-latin-500-normal.woff2 -o $W/fredoka.woff2
+          sed
